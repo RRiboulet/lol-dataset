@@ -3,6 +3,7 @@
     "dockerComposeFile": "docker-compose.yml",
     "service": "devcontainer",
     "workspaceFolder": "/workspace",
+    "initializeCommand": "sh .devcontainer/setup-shared-pi-state.sh && sh .devcontainer/resolve-agent-versions.sh",
     "containerEnv": {
         "PI_TRUE_COLOR": "1",
         "COLORTERM": "truecolor",

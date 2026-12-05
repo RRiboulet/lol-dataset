@@ -5,6 +5,8 @@ services:
       dockerfile: .devcontainer/Dockerfile
     volumes:
       - ..:/workspace:cached
+      # Shared auth/model source of truth; sessions/settings remain private.
+      - "${HOME}/.pi/shared-agent-state:/shared-pi-state:rw"
       # Private to this project. It used to be the shared `pi-agent-config`
       # volume; the explicit name below keeps this container's state separate
       # from every other one and survives a rename or move of the checkout.

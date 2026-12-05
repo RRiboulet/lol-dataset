@@ -259,7 +259,7 @@ Changed:
   `.devcontainer/pi-agent-setup.version`, and `postCreate.sh` declares that baked
   path instead of fetching `git:`. Credentials arrive from the host environment,
   so no two containers share sessions, trust, package files or an auth token.
-  `sh .devcontainer/check-pi-agent-setup.sh` (also run by CI) fails when the pin,
+  `sh .devcontainer/check-agent-versions.sh` (also run by CI) fails when the pin,
   the Dockerfile and `postCreate` disagree, and `postCreate` fails when the image
   is older than the checkout's pin. That pin now tracks the latest
   `my-agent-setup` release instead of lagging one behind: it moves to `v1.13.0`,

@@ -234,16 +234,21 @@ installed into another project as a pi package.
 
 The devcontainer does **not** load the vendored `.pi/extensions`/`.pi/skills`
 tree: `.pi/settings.json` excludes both, and the image bakes
-`RRiboulet/my-agent-setup` at the tag in `.devcontainer/pi-agent-setup.version`
-under `/opt/pi-packages/my-agent-setup`. `postCreate.sh` declares that baked path
+`RRiboulet/my-agent-setup` at the release selected by
+`.devcontainer/pi-agent-setup.version` under `/opt/pi-packages/my-agent-setup`. `postCreate.sh` declares that baked path
 in the container's own agent settings and fails when the running image carries a
-different tag than the checkout pins. The pin tracks the latest
-`my-agent-setup` release (currently `v1.14.0`); a new tag there is followed by a
-bump here, not by letting the image fall behind. To bump: change
-`.devcontainer/pi-agent-setup.version`, change the `ARG PI_AGENT_SETUP_TAG=` line
-in the Dockerfile, run `sh .devcontainer/check-pi-agent-setup.sh`, then
-`devc rebuild lol-dataset`. The vendored tree stays in the repo for the test
-suite, not for runtime discovery.
+different release than the checkout's resolution. The policy is `latest`: the
+host `initializeCommand` resolves the newest stable `vX.Y.Z` tag before each
+build and writes an ignored stamp, so a normal `devc rebuild lol-dataset` picks
+up a new release without `--no-cache`. To pin an exact release instead, change
+`.devcontainer/pi-agent-setup.version` and the Dockerfile's `ARG
+PI_AGENT_SETUP_TAG=` together, run `sh .devcontainer/check-agent-versions.sh`,
+then rebuild. The vendored tree stays in the repo for the test suite, not for
+runtime discovery. Sessions, settings and trust remain in the container's
+private volume, while `auth.json`, `models-store.json` and `models.json` are
+symlinked to the host's `~/.pi/shared-agent-state` mount at `/shared-pi-state`.
+That gives every devcontainer one auth/model source of truth and lets Pi's
+resolved-path locking coordinate updates.
 
 ## Extensions
 
