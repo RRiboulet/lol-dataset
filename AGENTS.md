@@ -242,7 +242,7 @@ host `initializeCommand` resolves the newest stable `vX.Y.Z` tag before each
 build and writes an ignored stamp, so a normal `devc rebuild lol-dataset` picks
 up a new release without `--no-cache`. To pin an exact release instead, change
 `.devcontainer/pi-agent-setup.version` and the Dockerfile's `ARG
-PI_AGENT_SETUP_TAG=` together, run `sh .devcontainer/check-pi-agent-setup.sh`,
+PI_AGENT_SETUP_TAG=` together, run `sh .devcontainer/check-agent-versions.sh`,
 then rebuild. The vendored tree stays in the repo for the test suite, not for
 runtime discovery. Sessions, settings and trust remain in the container's
 private volume, while `auth.json`, `models-store.json` and `models.json` are
