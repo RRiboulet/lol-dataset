@@ -12,8 +12,10 @@ node_modules/
 # stay unique across them.
 .worktrees/
 
-# Generated before a devcontainer build; records the resolved release.
+# Generated before a devcontainer build; record the resolved versions (one
+# record per subject: pi-cli, pi-agent-setup). Never committed.
 .devcontainer/pi-agent-setup.resolved
+.devcontainer/pi-cli.resolved
 
 lab/
 

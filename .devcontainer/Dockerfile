@@ -57,35 +57,60 @@ RUN curl -fsSL -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
     && gh --version \
     && test "${GH_CONFIG_DIR#/home/vscode/.pi}" = "/gh"
 
-# Install the newest @earendil-works/pi-coding-agent on every rebuild. Pinning a
-# single version while leaving the sibling ranges (pi-ai, pi-tui, pi-codemode,
-# ...) unpinned is what produced the mixed family in issue #52; tracking
-# `@latest` keeps pi-coding-agent and its siblings from npm's own resolution
-# on the same release. See issue #52.
-RUN npm cache clean --force \
-    && npm install -g --no-audit --no-fund @earendil-works/pi-coding-agent@latest \
-    && pi --version
+# The version-policy gate every install layer runs first: it fails the build
+# when an exact pin no longer matches the record it is about to install from
+# (a pin moved without re-running resolve-agent-versions.sh), while a
+# "latest" policy may differ from its record; a missing or empty file fails
+# loudly instead of comparing to nothing. Offline coverage:
+# .devcontainer/assert-agent-version-record.test.sh (run by
+# check-agent-versions.sh and CI).
+COPY .devcontainer/assert-agent-version-record.sh /tmp/agent-versions/assert-agent-version-record.sh
+
+# The pi coding agent CLI, from the recorded resolution (spec R2), not
+# @latest: an unpinned CLI is what made no two builds alike (mixed-family
+# issue #52). pi-cli.version is either "latest" (npm's dist-tags.latest at
+# initializeCommand time) or an exact pin; devcontainer.json's
+# initializeCommand runs resolve-agent-versions.sh before the build and
+# writes pi-cli.resolved - the record this layer copies and installs.
+# Copying the version file next to the record makes a change on either side -
+# a moved pin or a moved "latest" - invalidate this cached layer on the next
+# rebuild. The record is required, not guessed: a direct `docker build` that
+# skips the initialize step has no resolution to install from, and the RUN
+# below fails it naming the resolver fix, rather than re-resolving "latest"
+# inline (which would silently build a different CLI than every devcontainer
+# run; unsupported by design, spec A3).
+COPY .devcontainer/pi-cli.* /tmp/agent-versions/pi-cli/
+RUN if [ ! -f /tmp/agent-versions/pi-cli/pi-cli.resolved ]; then \
+      echo "build error: pi-cli.resolved is missing; resolve the agent versions before building (sh .devcontainer/resolve-agent-versions.sh, which devcontainer.json's initializeCommand runs) and rebuild through devcontainer, not a direct docker build" >&2; \
+      exit 1; \
+    fi \
+    && version="$(cat /tmp/agent-versions/pi-cli/pi-cli.resolved)" \
+    && /tmp/agent-versions/assert-agent-version-record.sh pi-cli /tmp/agent-versions/pi-cli \
+    && npm cache clean --force \
+    && npm install -g --no-audit --no-fund "@earendil-works/pi-coding-agent@$version" \
+    && pi --version \
+    && test "$(pi --version)" = "$version"
 
 # The shared pi package (extensions + skills). pi-agent-setup.version is
 # either an exact stable tag or "latest"; devcontainer.json's initializeCommand
 # resolves it before the build and writes pi-agent-setup.resolved. Copying that
-# generated file makes a new release invalidate this cached clone layer. A
-# direct `docker build` without the initialize step resolves "latest" here as a
-# fallback. The clone lives outside $AGENT_DIR so a named volume cannot freeze
-# the package at the first container's copy.
+# generated file makes a new release invalidate this cached clone layer. The
+# clone lives outside $AGENT_DIR so a named volume cannot freeze the package
+# at the first container's copy.
 COPY .devcontainer/pi-agent-setup.* /tmp/
 ARG PI_AGENT_SETUP_TAG=latest
+# The record is required, not guessed: a direct `docker build` that skips the
+# initialize step has no resolution to install from, and the RUN below fails
+# it naming the resolver fix, rather than resolving "latest" by itself (which
+# would silently build a different release than every devcontainer run;
+# unsupported by design, spec A3). The resolution lives exclusively in
+# initializeCommand: exactly one path resolves versions (spec R2).
 RUN test "${PI_AGENT_SETUP_TAG}" = "$(tr -d '\r\n' < /tmp/pi-agent-setup.version)" \
     && if [ ! -f /tmp/pi-agent-setup.resolved ]; then \
-         if [ "${PI_AGENT_SETUP_TAG}" = latest ]; then \
-           git ls-remote --tags --refs --sort=-v:refname \
-             https://github.com/RRiboulet/my-agent-setup.git \
-             | awk -F 'refs/tags/' '$2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ { print $2; exit }' \
-             > /tmp/pi-agent-setup.resolved; \
-         else \
-           printf '%s\n' "${PI_AGENT_SETUP_TAG}" > /tmp/pi-agent-setup.resolved; \
-         fi; \
+         echo "build error: pi-agent-setup.resolved is missing; resolve the agent versions before building (sh .devcontainer/resolve-agent-versions.sh, which devcontainer.json's initializeCommand runs) and rebuild through devcontainer, not a direct docker build" >&2; \
+         exit 1; \
        fi \
+    && /tmp/agent-versions/assert-agent-version-record.sh pi-agent-setup /tmp \
     && setup_tag="$(tr -d '\r\n' < /tmp/pi-agent-setup.resolved)" \
     && printf '%s\n' "${setup_tag}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' \
     && mkdir -p /opt/pi-packages \
