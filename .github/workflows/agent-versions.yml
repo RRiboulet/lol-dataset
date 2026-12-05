@@ -37,27 +37,7 @@ jobs:
       # Enforced, fully offline: kit.canonical.sha256 records the canonical
       # revision (RRiboulet/my-agent-setup kit library, ticket 03) each vendored
       # block was adopted from. Any edit to a vendored copy fails this step
-      # naming the file; refreshing the manifest is the explicit act of
-      # adopting a new canonical revision.
+      # naming the file; the manifest is regenerated from the adopted kit
+      # release when the version records are next bumped.
       - name: Check vendored blocks against the recorded canonical revision
         run: cd .devcontainer && sha256sum --check --strict kit.canonical.sha256
-
-      # Upgrade path: once the canonical kit library ships on a public ref of
-      # RRiboulet/my-agent-setup (it is not on any remote yet), the vendored
-      # checker compares the copies live with the canonical library.
-      - name: Check out the canonical kit library
-        uses: actions/checkout@v4
-        with:
-          repository: RRiboulet/my-agent-setup
-          ref: dev
-          path: my-agent-setup
-          continue-on-error: true
-
-      - name: Compare vendored blocks with the canonical library
-        run: |
-          kit=my-agent-setup/.devcontainer/kit
-          if [ -f "$kit/prepare-pi-config-volume.sh" ]; then
-            bash .devcontainer/drift-check.sh --strict --canonical "$kit" .
-          else
-            echo "::warning::the canonical kit library is not on the remote yet; the manifest check above is the enforced comparison"
-          fi
